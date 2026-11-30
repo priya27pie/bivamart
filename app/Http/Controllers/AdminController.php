@@ -36,6 +36,7 @@ use Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 
 class AdminController extends Controller
 {
@@ -171,6 +172,40 @@ $category = new Category();
 
 
     }  
+public function showcategory($id){
+   $subcategory =Subcategory::findOrFail($id);
+   $categories = Category::all();
+
+return view('admin.showcategory',compact('subcategory','categories'));
+ 
+}    
+public function editcategory(Request $request,$id){
+
+   $subcategory =Subcategory::findOrFail($id);
+$validated = $request->validate([
+              'name'=>'nullable',
+              'category_id'=>'nullable',
+              'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048', 
+         
+        ]);
+            
+        // 🔥 Handle Image Upload
+    if ($request->hasFile('image')) {
+
+        // Delete old image (optional but recommended)
+        if ($subcategory->picture && file_exists(public_path('uploads/'.$subcategory->image))) {
+            unlink(public_path('uploads/'.$subcategory->image));
+        }
+                    $file = $request->file('image');
+                    $imageName = time().'_'.$file->getClientOriginalName();
+                    $file->move(public_path('uploads'), $imageName);
+                    $validated['image'] = $imageName;
+                }    
+
+               $subcategory->update($validated);
+    return redirect('/admin/showcategory/'.$id)->with('success', 'category updated successfully!');
+}    
+    
  public function add_sub_category(){
     $categories = Category::all();
 
@@ -244,7 +279,7 @@ public function addproduct_data(Request $request){
               'category'=>'required',
               'title' => 'required',
               'author' => 'required',
-              'series' => 'required',
+              'series' => 'nullable',
               'language' => 'required',
               'publisher' => 'required',
               'no_of_pages' => 'required',
@@ -252,7 +287,7 @@ public function addproduct_data(Request $request){
               'edition' => 'required',
               'illustrations' => 'required',
               'isbn' => 'required',
-              'description' => 'required',
+              'description' => 'nullable',
               'specification' => 'nullable',
               'price' => 'required',
               'discounted_price' => 'required',
@@ -408,7 +443,7 @@ public function editproduct(Request $request,$id,$product_id){
               'category'=>'required',
               'title' => 'required',
               'author' => 'required',
-              'series' => 'required',
+              'series' => 'nullable',
               'language' => 'required',
               'publisher' => 'required',
               'no_of_pages' => 'required',
@@ -416,7 +451,7 @@ public function editproduct(Request $request,$id,$product_id){
               'edition' => 'required',
               'illustrations' => 'required',
               'isbn' => 'required',
-              'description' => 'required',
+              'description' => 'nullable',
               'specification' => 'nullable',
               'price' => 'required',
               'discounted_price' => 'required',
@@ -484,12 +519,13 @@ $oldStock = $products->stock;
 
 $products->update($validated);
 
+//dd($oldStock, $products->stock);
 //notify me mail send
 if ($oldStock <= 0 && $products->stock > 0) {
 
     $notifications = StockNotification::with('user')
         ->where('product_id', $product_id)
-        ->where('type', 'book')
+        ->where('product_type', 'book')
         ->get();
 
     foreach ($notifications as $notification) {
@@ -601,7 +637,7 @@ if ($request->has('subcategories')) {
 } else {
     $products->subcategories()->detach(); // remove all if none selected
 }
-    // Image replace logic (your code is correct 👍)
+/*
     if ($request->hasFile('replace_images')) {
         foreach ($request->file('replace_images') as $imgId => $file) {
 
@@ -620,12 +656,92 @@ if ($request->has('subcategories')) {
             }
         }
     }
+    */
+
+    // =========================================
+    // 1. REPLACE EXISTING PRODUCT IMAGES
+    // =========================================
+
+    if ($request->hasFile('replace_images')) {
+
+        foreach ($request->file('replace_images') as $imgId => $file) {
+
+            if ($file && $file->isValid()) {
+
+                // Check image belongs to this product
+                $image = Product_image::where('id', $imgId)
+                    ->where('product_id', $product_id)
+                    ->first();
+
+                if ($image) {
+
+                    $imageName = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+
+                    $file->move(public_path('uploads'), $imageName);
+
+                    // Delete old image after successful upload
+                    $oldPath = public_path('uploads/'.$image->images);
+
+                    if (file_exists($oldPath)) {
+                        unlink($oldPath);
+                    }
+
+                    $image->images = $imageName;
+                    $image->save();
+                }
+            }
+        }
+    }
+
+
+    // =========================================
+    // 2. ADD NEW PRODUCT IMAGES
+    // =========================================
+
+    if ($request->hasFile('new_images')) {
+
+        // Count existing images
+        $existingCount = Product_image::where('product_id', $product_id)
+            ->count();
+
+        // Maximum 4 images
+        $remainingSlots = max(0, 4 - $existingCount);
+
+        // Get only the available number of images
+        $newImages = array_slice(
+            $request->file('new_images'),
+            0,
+            $remainingSlots
+        );
+
+        foreach ($newImages as $file) {
+
+            if ($file && $file->isValid()) {
+
+                $imageName = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+
+                $file->move(public_path('uploads'), $imageName);
+
+                // Insert new image into database
+                $newImage = new Product_image();
+
+                $newImage->product_id = $product_id;
+                $newImage->images = $imageName;
+
+                $newImage->save();
+            }
+        }
+    }
+
+
+
 
     return redirect('/admin/showproduct/'.$id.'/'.$product_id)->with('success', 'Product updated successfully!');
 
 
 
 }
+
 public function updateTrending(Request $request)
 {
     $product = Product::find($request->id);
@@ -864,7 +980,9 @@ $validated = $request->validate([
               'weight'=>'required',
               'special_tag'=>'nullable',
               'tagcolor'=>'nullable',
-              'brand'=>'required'
+              'brand'=>'required',
+              'stock'=>'required'
+
         ]);
    
 $lastProduct = Otherproduct::orderBy('id', 'desc')->first();
@@ -983,7 +1101,7 @@ public function editproduct_other(Request $request,$id,$product_id){
 
          
            $products = Otherproduct::findOrFail($id);
-            $product_images = Product_image::where('product_id', $product_id)->get();
+           $product_images = Product_image::where('product_id', $product_id)->get();
 
           $validated = $request->validate([
               'category'=>'required',
@@ -993,7 +1111,7 @@ public function editproduct_other(Request $request,$id,$product_id){
               'price' => 'required',
               'discounted_price' => 'required',
               'sub_category'=>'nullable',
-          'label_name' => 'nullable|array',
+              'label_name' => 'nullable|array',
               'label_name.*' => 'nullable|string|max:255',
               'lable_value' => 'nullable|array',
               'lable_value.*' => 'nullable|string|max:255',
@@ -1001,7 +1119,9 @@ public function editproduct_other(Request $request,$id,$product_id){
               'weight'=>'required',
               'special_tag'=>'nullable',
               'tagcolor'=>'nullable',
-              'brand'=>'nullable'
+              'brand'=>'nullable',
+              'stock'=>'required'
+
 
         ]);
     $price=$request->input('price');
@@ -1013,7 +1133,121 @@ public function editproduct_other(Request $request,$id,$product_id){
    
     $validated['discount'] = $discount;
 
-    //$products->update($validated);
+
+//old stock
+$oldStock = $products->stock;
+
+//dd($oldStock, $products->stock);
+//notify me mail send
+if ($oldStock <= 0 && $products->stock > 0) {
+
+    $notifications = StockNotification::with('user')
+        ->where('product_id', $product_id)
+        ->where('product_type', 'book')
+        ->get();
+
+    foreach ($notifications as $notification) {
+
+     //Mails
+   $user_mail = (object)[
+        'email' => $notification->user->email,
+        'name'  =>$notification->user->name
+    ];
+
+$html = '
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Welcome to Bivamart</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:30px 0;">
+<tr>
+<td align="center">
+
+<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+
+<tr>
+<td style="background:#843900;padding:25px;text-align:center;">
+<h1 style="color:#ffffff;margin:0;">Bivamart</h1>
+</td>
+</tr>
+
+<tr>
+<td style="padding:40px;">
+
+<h2 style="color:#333;">Welcome '.$user_mail->name.'! </h2>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+Thank you for shopping with <strong>Bivamart</strong>.
+</p>
+<p style="font-size:16px;color:#555;line-height:28px;">
+<strong>'.$products->title.'</strong> is back in stock and available to order now.
+</p>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+We are excited to have you as part of our community.
+Browse thousands of books and products at great prices.
+</p>
+
+<hr style="border:none;border-top:1px solid #eee;">
+
+<p style="color:#666;font-size:14px;">
+If you have any questions, simply reply to this email.
+Our support team is always happy to help.
+</p>
+
+<p style="margin-top:35px;color:#333;">
+Regards,<br>
+<strong>Bivamart Team</strong>
+</p>
+
+</td>
+</tr>
+
+<tr>
+<td style="background:#f8f8f8;padding:20px;text-align:center;font-size:13px;color:#777;">
+Â© '.date('Y').' Bivamart. All Rights Reserved.
+</td>
+</tr>
+
+</table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+';
+
+
+   Mail::send([], [], function ($message) use ($user_mail, $html) {
+
+    $message->to($user_mail->email)
+            ->subject('Product Back In Stock Notification Sent')
+            ->html($html);
+
+});
+// Notification email to admin
+Mail::raw(
+    "Back in stock.\n\n"
+    ."Name: {$user_mail->name}\n"
+    ."Email: {$user_mail->email}\n"
+    ."Registered At: ".now(),
+    function ($message) {
+        $message->to('noreplybivamart@sroa.info')
+                ->subject('Product Back In Stock Notification Sent');
+    }
+);
+
+        // Remove notification after sending
+        $notification->delete();
+    }
+}
+
 
 try {
     $products->update($validated);
@@ -1158,58 +1392,6 @@ public function showuser($id){
    return view('admin.showuser',compact('users','addresses'));
 
 }
-/*
-public function showauthor($id){
-   $authors = Author::findOrFail($id);
-return view('admin.showauthor',compact('authors'));
- 
-}
-public function editauthor(Request $request,$id){
-
-   $authors = Author::findOrFail($id);
-$validated = $request->validate([
-              'author'=>'required',
-               'email'=>'nullable',
-             'dob' => 'nullable|date', 
-              'sex'=>'nullable',
-              'description'=>'nullable',         
-              'picture' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048', 
-         
-        ]);
-            
-        // 🔥 Handle Image Upload
-    if ($request->hasFile('picture')) {
-
-        // Delete old image (optional but recommended)
-        if ($authors->picture && file_exists(public_path('uploads/'.$authors->picture))) {
-            unlink(public_path('uploads/'.$authors->picture));
-        }
-                    $file = $request->file('picture');
-                    $imageName = time().'_'.$file->getClientOriginalName();
-                    $file->move(public_path('uploads'), $imageName);
-                    $validated['picture'] = $imageName;
-                }    
-
-               $authors->update($validated);
-    return redirect('/admin/showauthor/'.$id)->with('success', 'Author updated successfully!');
-}
-
-  public function deleteauthor($id){
-  
-    $authors = Author::findOrFail($id);
-
-    
-        // delete file from folder (if exists)
-        if ($authors->picture && file_exists(public_path('uploads/'.$authors->picture))) {
-            unlink(public_path('uploads/'.$authors->picture));
-        }
-        
-        $authors->delete();
-        return redirect()->back()->with('success', 'Author deleted successfully');
-
-
-    } 
-    */
 
 //slider---------------------
 
@@ -1274,8 +1456,7 @@ public function editbanner(Request $request,$id){
 
    // 🔥 Handle Image Upload
     if ($request->hasFile('picture')) {
-
-        // Delete old image (optional but recommended)
+       // Delete old image (optional but recommended)
         if ($banner->picture && file_exists(public_path('uploads/'.$banner->picture))) {
             unlink(public_path('uploads/'.$banner->picture));
         }
@@ -1350,6 +1531,7 @@ public function homepage_edit(Request $request,$id){
              'homecategory3'=>'nullable',          
              'homecategory4'=>'nullable',          
              'homecategory5'=>'nullable',          
+            'latest_type'=>'nullable',         
 
        ]);
    
@@ -1509,6 +1691,7 @@ public function bookpage_edit(Request $request,$id){
              'homecategory3'=>'nullable',          
              'homecategory4'=>'nullable',          
              'homecategory5'=>'nullable',          
+            'latest_type'=>'nullable',         
 
 
        ]);
@@ -1976,7 +2159,7 @@ return view('admin.codPincode',compact('cod'));
     }
 
  
-public function addcodPincode(Request $request)
+ public function addcodPincode(Request $request)
 {
     $request->validate([
         'pincode'     => 'nullable|digits:6',
@@ -2032,6 +2215,7 @@ if ($request->hasFile('pincode_xls')) {
     return back()->with('success', 'Pincode(s) added successfully.');
 }
 
+
   public function deletecod($id){
   
     $scod = Cod::findOrFail($id);
@@ -2041,15 +2225,13 @@ if ($request->hasFile('pincode_xls')) {
 
 
     } 
-
-
  public function specialPincode(){
  // $languages = Language::all();
  $special_cod = SpecialCod::all();
              
 return view('admin.specialPincode',compact('special_cod'));
     }
- public function addspclPincode(Request $request)
+public function addspclPincode(Request $request)
 {
 
     $request->validate([
@@ -2124,7 +2306,7 @@ return view('admin.allbill',compact('orders'));
     }
 public function initiatedBill()
 {
-    $orders = Order::where('status', 'Initiated')->get();
+    $orders = Order::where('status', 'Initiated')->latest()->get();
 
     return view('admin.initiatedBill', compact('orders'));
 }
@@ -2193,7 +2375,100 @@ foreach ($order_item as $item) {
         // Attach complete product details to the item
         $item->product_details = $product;
     }
+ $user_mail = (object)[
+        'email' => $order->shipping_mail,
+        'name'  =>$order->shipping_name,
+        'order_id'=>$order->order_id
+    ];
 
+$html = '
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Welcome to Bivamart</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:30px 0;">
+<tr>
+<td align="center">
+
+<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+
+<tr>
+<td style="background:#843900;padding:25px;text-align:center;">
+<h1 style="color:#ffffff;margin:0;">Bivamart</h1>
+</td>
+</tr>
+
+<tr>
+<td style="padding:40px;">
+
+<h2 style="color:#333;">Welcome '.$user_mail->name.'!</h2>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+Thank you for shopping with <strong>Bivamart</strong>.
+</p>
+<p style="font-size:16px;color:#555;line-height:28px;">
+Your order with order id: '.$user_mail->order_id.' is Confirmed. We will dispatch it soon.
+</p>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+We are excited to have you as part of our community.
+Browse thousands of books and products at great prices.
+</p>
+
+<hr style="border:none;border-top:1px solid #eee;">
+
+<p style="color:#666;font-size:14px;">
+If you have any questions, simply reply to this email.
+Our support team is always happy to help.
+</p>
+
+<p style="margin-top:35px;color:#333;">
+Regards,<br>
+<strong>Bivamart Team</strong>
+</p>
+
+</td>
+</tr>
+
+<tr>
+<td style="background:#f8f8f8;padding:20px;text-align:center;font-size:13px;color:#777;">
+Â© '.date('Y').' Bivamart. All Rights Reserved.
+</td>
+</tr>
+
+</table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+';
+
+
+   Mail::send([], [], function ($message) use ($user_mail, $html) {
+
+    $message->to($user_mail->email)
+            ->subject('Order Status Confirmed')
+            ->html($html);
+
+});
+// Notification email to admin
+Mail::raw(
+    "Order Status Confirmed.\n\n"
+    ."Name: {$user_mail->name}\n"
+    ."Email: {$user_mail->email}\n"
+    ."Registered At: ".now(),
+    function ($message) {
+        $message->to('noreplybivamart@sroa.info')
+                ->subject('Order Status Confirmed');
+    }
+);
 
     return redirect()->back()->with('success', 'Order Confirmed successfully.');
 }
@@ -2213,7 +2488,83 @@ $order_item = OrderItem::where('order_id', $order->id)->get();
           
 return view('admin.billdetails',compact('order','user','order_item'));
     }
+public function billdetails_confirmed($order_id){
+ $order = Order::where('order_id', $order_id)->firstOrFail();
+ $user = User::where('id', $order->user_id)->firstOrFail();
 
+$order_item = OrderItem::where('order_id', $order->id)->get();
+   foreach ($order_item as $item) {
+
+        $image = Product_image::where('product_id', $item->product_id)
+                             ->first();
+
+        $item->image = $image ? $image->images : 'no-image.jpg';
+    }
+          
+return view('admin.billdetails_confirmed',compact('order','user','order_item'));
+    }
+    
+ public function billdetails_initiated($order_id){
+ $order = Order::where('order_id', $order_id)->firstOrFail();
+ $user = User::where('id', $order->user_id)->firstOrFail();
+
+$order_item = OrderItem::where('order_id', $order->id)->get();
+   foreach ($order_item as $item) {
+
+        $image = Product_image::where('product_id', $item->product_id)
+                             ->first();
+
+        $item->image = $image ? $image->images : 'no-image.jpg';
+    }
+          
+return view('admin.billdetails_initiated',compact('order','user','order_item'));
+    }   
+ public function billdetails_packed($order_id){
+ $order = Order::where('order_id', $order_id)->firstOrFail();
+ $user = User::where('id', $order->user_id)->firstOrFail();
+
+$order_item = OrderItem::where('order_id', $order->id)->get();
+   foreach ($order_item as $item) {
+
+        $image = Product_image::where('product_id', $item->product_id)
+                             ->first();
+
+        $item->image = $image ? $image->images : 'no-image.jpg';
+    }
+          
+return view('admin.billdetails_packed',compact('order','user','order_item'));
+    }     
+  public function billdetails_shipped($order_id){
+ $order = Order::where('order_id', $order_id)->firstOrFail();
+ $user = User::where('id', $order->user_id)->firstOrFail();
+
+$order_item = OrderItem::where('order_id', $order->id)->get();
+   foreach ($order_item as $item) {
+
+        $image = Product_image::where('product_id', $item->product_id)
+                             ->first();
+
+        $item->image = $image ? $image->images : 'no-image.jpg';
+    }
+          
+return view('admin.billdetails_shipped',compact('order','user','order_item'));
+    }     
+   public function billdetails_delivered($order_id){
+ $order = Order::where('order_id', $order_id)->firstOrFail();
+ $user = User::where('id', $order->user_id)->firstOrFail();
+
+$order_item = OrderItem::where('order_id', $order->id)->get();
+   foreach ($order_item as $item) {
+
+        $image = Product_image::where('product_id', $item->product_id)
+                             ->first();
+
+        $item->image = $image ? $image->images : 'no-image.jpg';
+    }
+          
+return view('admin.billdetails_delivered',compact('order','user','order_item'));
+    }        
+    
 public function confirmedBill(Request $request)
 {
     $orders = Order::where('status', 'Confirmed');
@@ -2236,8 +2587,104 @@ public function packBill(Request $request)
     $order->status = 'Packed';
     $order->packing_date = $request->packing_date;
     $order->save();
+    
+    $user_mail = (object)[
+        'email' => $order->shipping_mail,
+        'name'  =>$order->shipping_name,
+        'order_id'=>$order->order_id
+    ];
 
-    return redirect()->back()->with('success', 'Bill packed successfully.');
+$html = '
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Welcome to Bivamart</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:30px 0;">
+<tr>
+<td align="center">
+
+<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+
+<tr>
+<td style="background:#843900;padding:25px;text-align:center;">
+<h1 style="color:#ffffff;margin:0;">Bivamart</h1>
+</td>
+</tr>
+
+<tr>
+<td style="padding:40px;">
+
+<h2 style="color:#333;">Welcome '.$user_mail->name.'!</h2>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+Thank you for shopping with <strong>Bivamart</strong>.
+</p>
+<p style="font-size:16px;color:#555;line-height:28px;">
+Your order with order id: '.$user_mail->order_id.' is Packed. We will dispatch it soon.
+</p>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+We are excited to have you as part of our community.
+Browse thousands of books and products at great prices.
+</p>
+
+<hr style="border:none;border-top:1px solid #eee;">
+
+<p style="color:#666;font-size:14px;">
+If you have any questions, simply reply to this email.
+Our support team is always happy to help.
+</p>
+
+<p style="margin-top:35px;color:#333;">
+Regards,<br>
+<strong>Bivamart Team</strong>
+</p>
+
+</td>
+</tr>
+
+<tr>
+<td style="background:#f8f8f8;padding:20px;text-align:center;font-size:13px;color:#777;">
+Â© '.date('Y').' Bivamart. All Rights Reserved.
+</td>
+</tr>
+
+</table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+';
+
+
+   Mail::send([], [], function ($message) use ($user_mail, $html) {
+
+    $message->to($user_mail->email)
+            ->subject('Order Status Packed')
+            ->html($html);
+
+});
+// Notification email to admin
+Mail::raw(
+    "Order Status Packed.\n\n"
+    ."Name: {$user_mail->name}\n"
+    ."Email: {$user_mail->email}\n"
+    ."Registered At: ".now(),
+    function ($message) {
+        $message->to('noreplybivamart@sroa.info')
+                ->subject('Order Status Packed');
+    }
+);
+
+
+return redirect()->back()->with('success', 'Bill packed successfully.');
 }
 public function packedBill()
 {
@@ -2256,6 +2703,104 @@ public function shipBill(Request $request)
     $order->tracking_url = $request->tracking_url;
     $order->shipping_date = $request->shipping_date;
     $order->save();
+
+    $user_mail = (object)[
+        'email' => $order->shipping_mail,
+        'name'  =>$order->shipping_name,
+        'order_id'=>$order->order_id,
+        'tracking_url'=>$request->tracking_url
+    ];
+
+$html = '
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Welcome to Bivamart</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:30px 0;">
+<tr>
+<td align="center">
+
+<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+
+<tr>
+<td style="background:#843900;padding:25px;text-align:center;">
+<h1 style="color:#ffffff;margin:0;">Bivamart</h1>
+</td>
+</tr>
+
+<tr>
+<td style="padding:40px;">
+
+<h2 style="color:#333;">Welcome '.$user_mail->name.'!</h2>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+Thank you for shopping with <strong>Bivamart</strong>.
+</p>
+<p style="font-size:16px;color:#555;line-height:28px;">
+Your order with order id: '.$user_mail->order_id.' is Shipped. Your order tracking url :<a href="'.$user_mail->tracking_url.'">Track URL</a> .
+</p>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+We are excited to have you as part of our community.
+Browse thousands of books and products at great prices.
+</p>
+
+<hr style="border:none;border-top:1px solid #eee;">
+
+<p style="color:#666;font-size:14px;">
+If you have any questions, simply reply to this email.
+Our support team is always happy to help.
+</p>
+
+<p style="margin-top:35px;color:#333;">
+Regards,<br>
+<strong>Bivamart Team</strong>
+</p>
+
+</td>
+</tr>
+
+<tr>
+<td style="background:#f8f8f8;padding:20px;text-align:center;font-size:13px;color:#777;">
+Â© '.date('Y').' Bivamart. All Rights Reserved.
+</td>
+</tr>
+
+</table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+';
+
+
+   Mail::send([], [], function ($message) use ($user_mail, $html) {
+
+    $message->to($user_mail->email)
+            ->subject('Order Status Shipped')
+            ->html($html);
+
+});
+// Notification email to admin
+Mail::raw(
+    "Order Status Shipped.\n\n"
+    ."Name: {$user_mail->name}\n"
+    ."Email: {$user_mail->email}\n"
+    ."Registered At: ".now(),
+    function ($message) {
+        $message->to('noreplybivamart@sroa.info')
+                ->subject('Order Status Shipped');
+    }
+);
+
+
 
     return redirect()->back()->with('success', 'Bill Shipped successfully.');
 }
@@ -2284,6 +2829,101 @@ public function shipDate(Request $request)
     if($order->payment_method=='COD'){
      $order->payment_status = 'Paid'; 
     }
+   $user_mail = (object)[
+        'email' => $order->shipping_mail,
+        'name'  =>$order->shipping_name,
+        'order_id'=>$order->order_id,
+    ];
+
+$html = '
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Welcome to Bivamart</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;">
+
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:30px 0;">
+<tr>
+<td align="center">
+
+<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+
+<tr>
+<td style="background:#843900;padding:25px;text-align:center;">
+<h1 style="color:#ffffff;margin:0;">Bivamart</h1>
+</td>
+</tr>
+
+<tr>
+<td style="padding:40px;">
+
+<h2 style="color:#333;">Welcome '.$user_mail->name.'!</h2>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+Thank you for shopping with <strong>Bivamart</strong>.
+</p>
+<p style="font-size:16px;color:#555;line-height:28px;">
+Your order with order id: '.$user_mail->order_id.' is Delivered. Thank You for shopping with us .
+</p>
+
+<p style="font-size:16px;color:#555;line-height:28px;">
+We are excited to have you as part of our community.
+Browse thousands of books and products at great prices.
+</p>
+
+<hr style="border:none;border-top:1px solid #eee;">
+
+<p style="color:#666;font-size:14px;">
+If you have any questions, simply reply to this email.
+Our support team is always happy to help.
+</p>
+
+<p style="margin-top:35px;color:#333;">
+Regards,<br>
+<strong>Bivamart Team</strong>
+</p>
+
+</td>
+</tr>
+
+<tr>
+<td style="background:#f8f8f8;padding:20px;text-align:center;font-size:13px;color:#777;">
+Â© '.date('Y').' Bivamart. All Rights Reserved.
+</td>
+</tr>
+
+</table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>
+';
+
+
+   Mail::send([], [], function ($message) use ($user_mail, $html) {
+
+    $message->to($user_mail->email)
+            ->subject('Order Status Delivered')
+            ->html($html);
+
+});
+// Notification email to admin
+Mail::raw(
+    "Order Status Delivered.\n\n"
+    ."Name: {$user_mail->name}\n"
+    ."Email: {$user_mail->email}\n"
+    ."Registered At: ".now(),
+    function ($message) {
+        $message->to('noreplybivamart@sroa.info')
+                ->subject('Order Status Delivered');
+    }
+);
+
 
     // Add Biva Points to user table
     $users = User::where('id', $order->user_id)->firstOrFail();
@@ -2472,10 +3112,13 @@ public function updateOneRupeesStatus(Request $request)
 }
 
 
+
 public function allwishlistedProduct(){
 
- $wishlists = Wishlist::all();
-   return view('admin.allwishlistedProduct',compact('wishlists'));
+$wishlists = Wishlist::with(['product', 'otherproduct'])->get();
+
+
+return view('admin.allwishlistedProduct',compact('wishlists'));
 
 }
 

@@ -540,7 +540,7 @@ if ($request->filled('age')) {
     }
 }
 
-    $products = $query->with(['images','authorData','subcategories'])->paginate(12)->appends($request->query());
+    $products = $query->with(['images','authorData','subcategories'])->paginate(20)->appends($request->query());
 
     
     $subcategories = Subcategory::where('category_id', 2)->get();

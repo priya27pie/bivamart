@@ -64,15 +64,15 @@ Swal.fire({
 });
 </script>
 @endif
-		<div class="main-panel">
-			<div class="content">
-				<div class="container-fluid">
-					<div class="row">
+        <div class="main-panel">
+            <div class="content">
+                <div class="container-fluid">
+                    <div class="row">
 <div class="col-md-12">
 <div class="card">
-	<div class="card-header">
-		<div class="card-title">Add Product</div>
-	</div>
+    <div class="card-header">
+        <div class="card-title">Add Product</div>
+    </div>
     @if ($errors->any())
     <div class="alert alert-danger">
         <ul>
@@ -88,13 +88,13 @@ Swal.fire({
     <strong>{{ $message }}</strong>
    </div>
    @endif
- 	<form method="post" id="exampleValidation" action="{{route('submit.insertproduct')}}" data-toggle="validator" enctype="multipart/form-data" > 
+    <form method="post" id="exampleValidation" action="{{route('submit.insertproduct')}}" data-toggle="validator" enctype="multipart/form-data" > 
         {{csrf_field()}}
-		<div class="card-body">
-        	<div class="form-group">
+        <div class="card-body">
+            <div class="form-group">
              <div class="col-md-3">
             <label>Product Category</label>
-		
+        
          <select  name="category" id="category" class="form-control" required>
         <option value="">Category</option>
           @foreach($categories as $data)  
@@ -106,23 +106,23 @@ Swal.fire({
              </div>
             <div class="col-md-3">
               <label>Product Subcategory</label>   
-    <select name="subcategories[]" multiple id="subcategory" class="form-control select2">
+    <select name="subcategories[]" multiple id="subcategory" class="form-control select2" required>
     <option value="">Select Subcategory</option>
 </select>
             </div> 
           
       <div class="col-md-5">
             <label>Product Title</label>
-			<input type="text" class="form-control" name="title" placeholder="Title">
+            <input type="text" class="form-control" name="title" placeholder="Title" required>
              </div> 
 
         
-            </div>   	    
+            </div>          
 
-		  <div class="form-group">
-		      <div class="col-md-3">
+          <div class="form-group">
+              <div class="col-md-3">
             <label>Author</label>
-        <select name="author"  class="form-control select2">
+        <select name="author"  class="form-control select2" required>
     <option value="">Select Author</option>
     @foreach($authors as $author)
         <option value="{{ $author->id }}">
@@ -146,7 +146,7 @@ Swal.fire({
              </div>
                  <div class="col-md-2"><label>Language</label>
 
- <select name="language" class="form-control select2">
+ <select name="language" class="form-control select2" required>
     <option value="">Select Language</option>
     @foreach($languages as $language)
         <option value="{{ $language->language_name }}">
@@ -158,7 +158,7 @@ Swal.fire({
 
              </div>
            <div class="col-md-3"><label>Publisher </label>
-   <select name="publisher" class="form-control select2">
+   <select name="publisher" class="form-control select2" required>
     <option value="">Select Publisher</option>
     @foreach($publishers as $publisher)
         <option value="{{ $publisher->id }}">
@@ -173,26 +173,26 @@ Swal.fire({
 
           <div class="form-group">
              <div class="col-md-3"><label>Published on </label>
-           <input type="date" class="form-control" name="published_on" placeholder="Published on ">
+           <input type="date" class="form-control" name="published_on" placeholder="Published on " required>
 
              </div>    
           <div class="col-md-3"><label>No. of Pages</label>
-                        <input type="text" class="form-control" name="no_of_pages" placeholder="No. of Pages">
+                        <input type="text" class="form-control" required name="no_of_pages" placeholder="No. of Pages">
 
              </div>
                  <div class="col-md-2"><label>Binding </label>
-                        <input type="text" class="form-control" name="binding" placeholder="Binding">
+                        <input type="text" class="form-control required" name="binding" placeholder="Binding">
 
              </div>
            <div class="col-md-3"><label>Edition  </label>
-                        <input type="text" class="form-control" name="edition" placeholder="Edition  ">
+                        <input type="text" class="form-control" required name="edition" placeholder="Edition  ">
 
              </div>  
            
             </div>     
     <div class="form-group">
           <div class="col-md-3"><label>Illustrations</label>
-     <input type="text" class="form-control" name="illustrations" placeholder="Illustrations">
+     <input type="text" class="form-control" name="illustrations" required placeholder="Illustrations">
 
              </div>   
 
@@ -202,17 +202,17 @@ Swal.fire({
              </div>   
              <div class="col-md-2">
             <label>Product Price</label>
-            <input type="text" class="form-control" name="price" placeholder="Product Price">
+            <input type="text" class="form-control" required name="price" placeholder="Product Price">
              </div>
         <div class="col-md-3">
             <label>Product Discounted Price</label>
-            <input type="text" class="form-control" name="discounted_price" placeholder="Product Discounted Price">
+            <input type="text" class="form-control" required name="discounted_price" placeholder="Product Discounted Price">
              </div>
       
             </div>   
   <div class="form-group">
   <div class="col-md-3"><label>Age Group </label>
-          <select class="form-control select2" name="age[]" multiple>
+          <select class="form-control select2" name="age[]" multiple required>
               <option value="">Choose Age</option>
               <option value="0-2">0-2</option>
               <option value="3-5">3-5</option>
@@ -230,12 +230,12 @@ Swal.fire({
              </div>
  <div class="col-md-2">
             <label>Stock</label>
-        <input type="number" class="form-control" name="stock" placeholder="Stock" >
+        <input type="number" class="form-control" name="stock" placeholder="Stock" required>
              </div>
                </div>
  <div class="form-group">
   <div class="col-md-3"><label>Weight (in gram)<span class="required-label">*</span></label>
-     <input type="text" class="form-control" name="weight" placeholder="Enter Weights" >
+     <input type="text" class="form-control" name="weight" placeholder="Enter Weights" required>
 
 
              </div>  
@@ -249,59 +249,59 @@ Swal.fire({
         </div>
 
             </div>     
-			<div class="form-group form-show-validation row">
-				<label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Description <span class="required-label">*</span></label>
-				<div class="col-lg-12 col-md-12 col-sm-12">
-            	    <textarea name="description" class="form-control"  rows="10"></textarea>
-				</div>
-			</div>
-	<div class="form-group form-show-validation row">
-                <label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Specification <span class="required-label">*</span></label>
+            <div class="form-group form-show-validation row">
+                <label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Description </label>
+                <div class="col-lg-12 col-md-12 col-sm-12">
+                    <textarea name="description" class="form-control"  rows="10"></textarea>
+                </div>
+            </div>
+    <div class="form-group form-show-validation row">
+                <label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Specification </label>
                 <div class="col-lg-12 col-md-12 col-sm-12">
                     <textarea name="specification" class="form-control"  rows="10"></textarea>
                 </div>
             </div>
     
-		   
+           
             <div class="form-group">
-                          <div class="col-md-4">	
+                          <div class="col-md-4">    
                                
                             <label>Pictures</label>
                           <input type="file"  name="file[]"></td>
                            
                              </div>
-                             <div class="col-md-4">	
+                             <div class="col-md-4"> 
                                
                             <label>Pictures</label>
                           <input type="file" name="file[]"></td>
                            
                              </div>
-                             <div class="col-md-4">	
+                             <div class="col-md-4"> 
                                
                             <label>Pictures</label>
                           <input type="file"  name="file[]"></td>
                            
                              </div>
-                             <div class="col-md-4">	
+                             <div class="col-md-4"> 
                                
                             <label>Pictures</label>
                           <input type="file"  name="file[]"></td>
                            
                              </div>
-                                </div>				
+                                </div>              
 
-             	<div class="clearfix"></div>
+                <div class="clearfix"></div>
             </div>
       
-		<div class="card-action">
-			<div class="row">
-				<div class="col-md-12">
-					<input class="btn btn-success" type="submit" name="sub" value="Submit">
-				</div>										
-			</div>
-		</div>
+        <div class="card-action">
+            <div class="row">
+                <div class="col-md-12">
+                    <input class="btn btn-success" type="submit" name="sub" value="Submit">
+                </div>                                      
+            </div>
+        </div>
 </div>
-	</form>
+    </form>
 
 
 
@@ -343,11 +343,11 @@ $(document).ready(function() {
 });
 */
 </script>
-</div>	
-					</div>
-				</div>
-			</div>
-			
-		</div>
+</div>  
+                    </div>
+                </div>
+            </div>
+            
+        </div>
 
 @endsection

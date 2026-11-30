@@ -63,23 +63,23 @@ Swal.fire({
 });
 </script>
 @endif
-		<div class="main-panel">
-			<div class="content">
-				<div class="container-fluid">
-			<div class="row">	
+        <div class="main-panel">
+            <div class="content">
+                <div class="container-fluid">
+            <div class="row">   
 <div class="col-md-12">
 <div class="card">
-	<div class="card-header">
-		<div class="card-title">Edit Product</div>
-	</div>
+    <div class="card-header">
+        <div class="card-title">Edit Product</div>
+    </div>
 
  <form method="post" id="exampleValidation" action="{{route('submit.edit_product', [$product->id, $product->product_id]) }}" data-toggle="validator" enctype="multipart/form-data" > 
         {{csrf_field()}}
-		<div class="card-body">
-        	<div class="form-group">
+        <div class="card-body">
+            <div class="form-group">
              <div class="col-md-3">
             <label>Product Category</label>
-		
+        
          <select  name="category" id="category" class="form-control" required>
         <option value="">Category</option>
           @foreach($categories as $data)  
@@ -106,14 +106,14 @@ Swal.fire({
         
 
             <label>Product Title</label>
-			<input type="text" class="form-control" name="title" value="{{$product->title}}" placeholder="Title">
+            <input type="text" class="form-control" name="title" value="{{$product->title}}" placeholder="Title">
              </div> 
 
           
-            </div>   	    
+            </div>          
 
-		  <div class="form-group">
-		   <div class="col-md-3">
+          <div class="form-group">
+           <div class="col-md-3">
             <label>Author</label>
              
             <select name="author" class="form-control select2">
@@ -134,7 +134,7 @@ Swal.fire({
             {{ $data->name }}
         </option>
     @endforeach
-            </select> 		
+            </select>       
 
              </div>
                  <div class="col-md-2"><label>Language</label>
@@ -247,62 +247,110 @@ Swal.fire({
         </div>
 
             </div> 
-			<div class="form-group form-show-validation row">
-				<label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Description <span class="required-label">*</span></label>
-				<div class="col-lg-12 col-md-12 col-sm-12">
-            	    <textarea name="description" class="form-control"  rows="10">{{$product->description}}</textarea>
-				</div>
-			</div>
-	<div class="form-group form-show-validation row">
+            <div class="form-group form-show-validation row">
+                <label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Description <span class="required-label">*</span></label>
+                <div class="col-lg-12 col-md-12 col-sm-12">
+                    <textarea name="description" class="form-control"  rows="10">{{$product->description}}</textarea>
+                </div>
+            </div>
+    <div class="form-group form-show-validation row">
                 <label for="name" class="col-lg-3 col-md-3 col-sm-4 mt-sm-2 ">Product Specification <span class="required-label">*</span></label>
                 <div class="col-lg-12 col-md-12 col-sm-12">
                     <textarea name="specification" class="form-control"  rows="10">{{$product->specification}}</textarea>
                 </div>
             </div>
     
-		   
+  <!----         
             <div class="form-group">
-            	
+                
                @foreach($product_images as $imgs)
     <div>
         <img src="{{ asset('uploads/'.$imgs->images) }}" width="80">
 
-        <!-- Replace this image -->
         <input type="file" name="replace_images[{{ $imgs->id }}]">
 
       
     </div>
 @endforeach
                             
-                                </div>				
+              </div>   
+              -->           
 
-             	<div class="clearfix"></div>
+<div class="form-group row">
+    <div class="col-md-12">
+        <label><strong>Product Images (Maximum 4)</strong></label>
+    </div>
+
+    @php
+        $imageCount = $product_images->count();
+    @endphp
+
+    {{-- Show existing images with replace option --}}
+    @foreach($product_images as $imgs)
+        <div class="col-md-3 mb-3">
+            <label>Image {{ $loop->iteration }}</label>
+
+            <div style="margin-bottom:10px;">
+                <img src="{{ asset('uploads/'.$imgs->images) }}"
+                     width="120"
+                     height="120"
+                     style="object-fit:contain;border:1px solid #ddd;padding:5px;">
+            </div>
+
+            <input type="file"
+                   name="replace_images[{{ $imgs->id }}]"
+                   class="form-control"
+                   accept="image/*">
+
+            <small class="text-muted">Choose to replace this image</small>
+        </div>
+    @endforeach
+
+    {{-- Show additional upload fields for missing images --}}
+    @for($i = $imageCount; $i < 4; $i++)
+        <div class="col-md-3 mb-3">
+            <label>Image {{ $i + 1 }}</label>
+
+            <input type="file"
+                   name="new_images[]"
+                   class="form-control"
+                   accept="image/*">
+
+            <small class="text-muted">Upload new image</small>
+        </div>
+    @endfor
+
+</div>
+
+
+
+                <div class="clearfix"></div>
             </div>
       
-		<div class="card-action">
-			<div class="row">
-				<div class="col-md-12">
-					<input class="btn btn-success" type="submit" name="sub" value="Submit">
-				</div>										
-			</div>
-		</div>
+        <div class="card-action">
+            <div class="row">
+                <div class="col-md-12">
+                    <input class="btn btn-success" type="submit" name="sub" value="Submit">
+                </div>                                      
+            </div>
+        </div>
 </div>
-	</form>
+    </form>
 </div>
-</div>	
+</div>  
 
 
-					
+                    
   <?php
 /*
 if(isset($_POST['sub'])){
     
 $price=$_POST['price'];
-  	$price1=$_POST['discounted_price'];
-	$dis=$price-$price1;
-	$total_dis=$dis/$price;
-	$dis_per=$total_dis*100;
-	$discount=round($dis_per); 
+    $price1=$_POST['discounted_price'];
+    $dis=$price-$price1;
+    $total_dis=$dis/$price;
+    $dis_per=$total_dis*100;
+    $discount=round($dis_per); 
 $allowed = ["title","category","description","metal","stone","size","sub_category"];
 
 $params = [];
@@ -315,7 +363,7 @@ foreach ($allowed as $key)
         $params[$key] = htmlspecialchars($_POST[$key]);
     }
 }
-	if(isset($_FILES['uploadImg'])){
+    if(isset($_FILES['uploadImg'])){
 
  foreach($_FILES['uploadImg']['tmp_name'] as $key=>$value){
      
@@ -324,10 +372,10 @@ $img1=$show->imageEdit($_FILES['uploadImg']['name'][$key]);
         'product_id' => $product_id,  
         'img' => $img1,
         );
-		if(move_uploaded_file($_FILES['uploadImg']['tmp_name'][$key],"../product_img/".$img1)){
+        if(move_uploaded_file($_FILES['uploadImg']['tmp_name'][$key],"../product_img/".$img1)){
         if($show->insert('product_img',$data1)){
         }
-		}
+        }
 
       
   }   
@@ -347,7 +395,7 @@ $show->params =$params;
 
 //print_r($params);
 if($show->update_all()){
-   		
+        
 echo '<script>
         setTimeout(function() {
         swal({
@@ -360,7 +408,7 @@ echo '<script>
     }, 1000);
 </script>';
 } else{
-	echo "ss";
+    echo "ss";
 }
 
 }
@@ -368,8 +416,8 @@ echo '<script>
 */?>
   
 
-			</div></div>
-			</div>
-			</div>
-		
-	@endsection
+            </div></div>
+            </div>
+            </div>
+        
+    @endsection
