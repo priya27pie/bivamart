@@ -43,11 +43,12 @@ $(document).on('click', '.add-to-cart_trending-btn', function(e) {
 });
 </script>
 <script>
+/*
 $(document).ready(function() {
 $(document).on('click', '.add-to-cart', function(e){
     e.preventDefault();
 
-    let id = $(this).data('id');
+let id = $(this).data('id');
 let qty = $('.size').val();
 let type = $('.type').val();
    // alert(qty);
@@ -64,16 +65,16 @@ let type = $('.type').val();
                 
                 // update cart count
              if(response.cart_count > 0){
-    $('#cart-count').text(response.cart_count).show();
-          $('#viewcart').show();
-          $('#addcart').hide();
+             $('#cart-count').text(response.cart_count).show();
+        $('#viewcart').css('display','inline-block');
+        $('#addcart').hide();
 
 } else {
     $('#cart-count').hide();
   
 }
 
-                alert(response.message); // you can replace with toast
+                swal(response.message); // you can replace with toast
             }
         },
         error: function(xhr){
@@ -84,6 +85,61 @@ let type = $('.type').val();
     });
 });
 });
+*/
+
+$(document).ready(function() {
+
+    $(document).on('click', '.add-to-cart', function(e) {
+        e.preventDefault();
+
+        let button = $(this);
+        let id = button.data('id');
+        let qty = $('.size').val();
+        let type = $('.type').val();
+
+        $.ajax({
+            url: '{{ url("add-to-cart") }}/' + id,
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                quantity: qty,
+                type: type
+            },
+
+            success: function(response) {
+
+                if (response.status === 'success') {
+
+                    // Update cart count
+                    $('#cart-count').text(response.cart_count).show();
+
+                    // Hide Add to Cart and show Go to Cart
+                    button.replaceWith(`
+                        <a href="{{ route('cart.index') }}"
+                           class="button-submit"
+                           id="viewcart"
+                           style="display:inline-block;">
+                           Go to Cart
+                        </a>
+                    `);
+
+                    $('#viewcart').css('display', 'inline-block');
+
+                    swal(response.message);
+                }
+            },
+
+            error: function(xhr) {
+                console.log("STATUS:", xhr.status);
+                console.log("RESPONSE:", xhr.responseText);
+            }
+        });
+
+    });
+
+});
+
+
 $(document).ready(function() {
 
 $('#checkCod').click(function () {
@@ -121,9 +177,6 @@ $('#checkCod').click(function () {
 });
 });
 </script>
-
-
-
 @if(session('success'))
 <script>
 Swal.fire({
@@ -188,14 +241,18 @@ Swal.fire({
                 <div class="grid images_3_of_2">
                     <div class="flexslider">
                         <ul class="slides">
-                @foreach($product_images as $img)
-              <li data-thumb="{{ asset('uploads/'.$img->images)}}">
-                <div class="thumb-image">
-                  <img src="{{ asset('uploads/'.$img->images)}}" data-imagezoom="true" class="img-single">
-                </div>
-              </li>
-                  @endforeach
-              </ul>
+                            @foreach($product_images as $img)
+                          <li data-thumb="{{ asset('uploads/'.$img->images)}}">
+                            <div class="thumb-image">
+                              <img src="{{ asset('uploads/'.$img->images)}}" data-imagezoom="true" class="img-single">
+                                @if($product->special_tag!='')          
+                                    <div class="ps-product__badge" style="background-color: {{$product->tagcolor}} !important">{{$product->special_tag}}</div>     
+                                @endif
+                              
+                            </div>
+                          </li>
+                              @endforeach
+                          </ul>
                         <div class="clearfix"></div>
                     </div>
          @if($product->stock==0)
@@ -228,7 +285,10 @@ Swal.fire({
             @endif
         </h3>
         <h3>
-            <b>Written by :</b> Raaj Majumdar
+           
+            @if($type == 'book')
+                  <b>Written by :</b>  {{ $product->authorData->author ?? '' }}
+            @endif
         </h3>
 
         <div class="Available-in-price">
@@ -273,28 +333,26 @@ Swal.fire({
 
             @if($type == 'book')
 
-               <ul>
+                <ul>
                     <li>
-                        Category:  @if($product->subcategories->count())
-                
-                @foreach($product->subcategories as $sub)
+                    Category:  @if($product->subcategories->count())
+                    
+                    @foreach($product->subcategories as $sub)
                     {{ $sub->name }},
-                @endforeach
-                
-            @endif
-
-
+                    @endforeach
+                    
+                    @endif
                     </li>
                     <li>Author: {{ $product->authorData->author }}</li>
                     <li>Series: {{ $product->seriesData->name }}</li>
                     <li>Language: {{ $product->language }}</li>
                     <li>Publisher: {{ $product->publisherData->name }}</li>
-                     <li>Published On: {{ \Carbon\Carbon::parse($product->published_on)->format('d-M-Y') }}</li>
-                   <li>No of Pages: {{ $product->no_of_pages }}</li>
+                    <li>Published On: {{ \Carbon\Carbon::parse($product->published_on)->format('d-M-Y') }}</li>
+                    <li>No of Pages: {{ $product->no_of_pages }}</li>
                     <li>Binding: {{ $product->binding }}</li>
                     <li>Edition: {{ $product->edition }}</li>
                     <li>Illustrations: {{ $product->illustrations }}</li>
-                     <li>ISBN: {{ $product->isbn }}</li>
+                    <li>ISBN: {{ $product->isbn }}</li>
                 </ul>
 
 
@@ -311,29 +369,36 @@ Swal.fire({
 
             @endif
         </div>
-
-<div class="cod-check mt-3">
-    <label><strong>Check COD Availability</strong></label>
-
-    <div class="d-flex">
-        <input type="text" id="pincode" class="form-control"placeholder="Enter Pincode" maxlength="6">
-
-        <button type="button" class="btn btn-primary ms-2" id="checkCod">Check</button>
-    </div>
-
-    <div id="codResult" class="mt-2"></div>
-</div>
+        
+        <div class="cod-check mt-3 Check-pincode">
+            <label><i class="fa fa-map-marker" aria-hidden="true" style="transform: rotate(0);"></i> Check <strong>COD Availability</strong></label>
+            <div class="d-flex Chek-pincode">
+                <input type="text" id="pincode" class="form-control"placeholder="Enter Pincode" maxlength="6">
+                <button type="button" class="btn btn-primary ms-2" id="checkCod">Check</button>
+            </div>
+            <div id="codResult" class="mt-2"></div>
+        </div>
 
         <div class="snipcart-details top_brand_home_details">
+@php
+    $cart = session('cart', []);
+    $cartKey = $type . '_' . $product->product_id;
+    $inCart = isset($cart[$cartKey]);
+@endphp
 
             @if($product->stock > 0)
-
-                <button
-                    class="add-to-cart button-submit"
-                    data-id="{{ $product->product_id }}">
+            
+            @if($inCart)
+            <a href="{{ route('cart.index') }}" style="display:inline-block"
+                   class="button-submit" id="viewcart">
+                   Go to Cart
+                </a>
+               
+                @else
+             <button class="add-to-cart button-submit" data-id="{{ $product->product_id }}" id="addcart">
                     Add to Cart
                 </button>
-
+             @endif       
                 <a href="{{ route('wishlist.add', $product->product_id) }}"
                    class="viewcart-single" style="border:3px solid #00dd61;background:#05b954;">
                     <i class="fa-solid fa-heart"></i> Wishlist
@@ -344,13 +409,13 @@ Swal.fire({
                 <button class="add-to-cart button-submit OutofStock" disabled>
                     Out of Stock
                 </button>
-                --->
-               
-           <a href="{{ route('notify.me', ['product_id' => $product->product_id, 'type' => $type]) }}"
+                -->
+               <a href="{{ route('notify.me', ['product_id' => $product->product_id, 'type' => $type]) }}"
    class="viewcart-single"
    style="border:3px solid #dd000a;background:#c40000;">
     <i class="fa fa-bell"></i> Notify Me
 </a>
+
             @endif
 
         </div>

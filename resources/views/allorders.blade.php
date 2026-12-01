@@ -38,7 +38,14 @@
 								<div class="col-md-12 pri-information">
 									<p><label>Order Total: <b>₹  {{ $order->total_amount+$order->shipping_charge-$order->coupon_discount}}</b></label></p>
 									<p><label>Order ID : <b>{{ $order->order_id }} </b> </label></p>
-									<p><label>Payment Status : <b>{{ $order->payment_status }} ({{$order->payment_method}})</b></label></p>
+									<p><label>Order Status : <b>{{ $order->status }}</b></label></p>
+									<p><label>Payment Status : <b>
+										@if($order->payment_status == 'Paid')
+										   Successful
+										@else
+										    {{ $order->payment_status }}
+										@endif
+										({{$order->payment_method}})</b></label></p>
 								</div>
 								<div class="clearfix"></div>
 							</div>

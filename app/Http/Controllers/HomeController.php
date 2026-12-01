@@ -338,6 +338,10 @@ public function userLogin(Request $request)
             'user_id'  => $user->id,
             'biva_points'=>$user->biva_points
         ]);
+   // Redirect according to user's original request
+        if ($request->input('redirect') == 'cart') {
+            return redirect()->route('cart.index');
+        }
 
             return redirect('/profile');
 

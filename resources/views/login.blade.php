@@ -60,6 +60,7 @@ Swal.fire({
             <h5>Continue to bivamart.in</h5>
             <form class="" url="{{route('submit.userLogin')}}" method="post">
               {{csrf_field()}}
+              <input type="hidden" name="redirect" value="{{ request('redirect') }}">
                 <div class="login-input" id="">
                     <label><i class="fa fa-user" aria-hidden="true"></i></label>
                     <input type="email" placeholder=" User ID" name="email" id="em" required="">

@@ -345,7 +345,7 @@ return view('bill',compact('order','order_item','user'));
 
 public function allorders(){
       $user_id=Auth::user()->id;
-      $orders = Order::where('user_id', $user_id)->orderBy('id', 'desc')->get();
+      $orders = Order::where('user_id', $user_id)->where('payment_status','!=','Pending')->orderBy('id', 'desc')->get();
 
     return view('allorders', compact('orders'));
 
