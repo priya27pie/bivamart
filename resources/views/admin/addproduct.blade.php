@@ -288,7 +288,22 @@ Swal.fire({
                           <input type="file"  name="file[]"></td>
                            
                              </div>
+                             <div class="col-md-4"> 
+                               
+                            <label>Pictures</label>
+                          <input type="file"  name="file[]"></td>
+                           
+                             </div>
                                 </div>              
+<div class="form-group">
+    <label for="video">Product Video (Optional)</label>
+    <input type="file"
+           name="video"
+           id="video"
+           class="form-control"
+           accept="video/mp4">
+    <small class="text-muted">Upload one MP4 video (Maximum 20 MB).</small>
+</div>
 
                 <div class="clearfix"></div>
             </div>

@@ -300,7 +300,8 @@ public function addproduct_data(Request $request){
               'weight'=>'required',
               'special_tag'=>'nullable',
               'tagcolor'=>'nullable',
-              'stock'=>'required'
+              'stock'=>'required',
+              
 
         ]);
    
